@@ -91,10 +91,11 @@ async function open({ width, height, hash = "", usageOk = true, vacancyOk = true
   // The decision log, written before any page script runs. Wrapped because
   // this script also runs on about:blank, where localStorage throws.
   //
-  // THE PAGE UNDER TEST NEVER WRITES HERE - `LOG_ENABLED = false` in
-  // pipeline.js - so seeding it is the only way to reach the graded layout,
-  // and a scenario that seeds it is testing a READER of this key, not a
-  // writer. See F.recapLog().
+  // Since the swap the page also WRITES here - one row per kind per league per
+  // week, overwritten on every load - so a seed for the week under test is
+  // replaced as the page boots. A scenario that seeds the log is testing a
+  // READER of this key (see F.recapLog()); the writer is covered by the
+  // PHASE 6 LOG WRITES and TWO WRITERS blocks.
   if (seedLog) {
     await ctx.addInitScript(
       `try{localStorage.setItem("ffh.decisions.v1", ${JSON.stringify(JSON.stringify(seedLog))});}catch(e){}`);
@@ -2212,6 +2213,135 @@ const ok = (name, cond, detail = "") => {
     ok("LEGACY: it is styled by the ROOT app.css, and that sheet loaded",
       view.sheets.length === 1 && view.sheets[0] === `${PAGES}/app.css` && view.sheetRules > 50, v);
     ok("LEGACY: it is the old page, not the v2 shell", !view.v2Shell && /legacy/i.test(view.title), v);
+    await browser.close(); server.close();
+  }
+
+  // ---- PHASE 6: THE ROOT IS v2 ---------------------------------------------
+  // Everything above loads /v2/, which keeps working after the swap. These load
+  // the ROOT, under the Pages subpath, because the root is where a wrong
+  // ffh-data-base hides: boot.js falls back to "../", which from an origin
+  // root is "/" - correct here, above the site on Pages.
+  console.log("\nPHASE 6 — ROOT BOOT");
+  {
+    const { page, browser, server, errors, dataHits } =
+      await open({ width: 1280, height: 900, prefix: PAGES, pagePath: "", hash: "#/today" });
+    const paths = dataHits.map((u) => new URL(u).pathname);
+    const d = `requested: ${paths.join(", ")}`;
+    ok("ROOT: no page errors", errors.length === 0, errors.join("\n       "));
+    ok("ROOT: leagues.json came from the site root", paths.includes(`${PAGES}/leagues.json`), d);
+    ok("ROOT: the usage mirror came from the site root",
+      paths.some((p) => new RegExp(`^${PAGES}/data/usage_\\d+\\.json$`).test(p)), d);
+    ok("ROOT: the vacancy layer came from the site root",
+      paths.some((p) => new RegExp(`^${PAGES}/data/vacancy_\\d+\\.json$`).test(p)), d);
+    ok("ROOT: no data was requested outside the site, or from inside v2/",
+      paths.length > 0 && paths.every((p) => p.startsWith(PAGES + "/") && !p.startsWith(PAGES + "/v2/")), d);
+    const view = await page.evaluate(() => {
+      const s = window.__ffh_state;
+      const links = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => new URL(l.href));
+      return {
+        shell: !!document.querySelector(".topbar") && !!document.querySelector("[data-content]"),
+        oldApp: !!document.querySelector("#app"),
+        usage: !!s?.usage?.ok, vacancy: Array.isArray(s?.vacancy?.absent),
+        leagues: Object.keys(s?.leagues || {}).length,
+        sheets: links.map((u) => u.pathname + u.search),
+        sheetRules: [...document.styleSheets].reduce((n, x) => { try { return n + x.cssRules.length; } catch { return n; } }, 0),
+      };
+    });
+    const v = JSON.stringify(view);
+    ok("ROOT: it is the v2 shell, not the old page", view.shell && !view.oldApp, v);
+    ok("ROOT: usage and vacancy ARRIVED in state, all three leagues loaded",
+      view.usage && view.vacancy && view.leagues === 3, v);
+    ok("ROOT: styled by v2/app.css WITH a version query, and the sheet loaded",
+      view.sheets.length === 1 && /^\/fantasy-football-hub\/v2\/app\.css\?v=\w+$/.test(view.sheets[0]) &&
+      view.sheetRules > 50, v);
+    for (const [r, label] of [["#/today", "Today"], ["#/joop/lineup", "Lineup"], ["#/joop/wire", "Wire"],
+                              ["#/joop/compare", "Compare"], ["#/joop/recap", "Recap"], ["#/joop/methods", "Methods"]]) {
+      await page.evaluate((h) => { window.location.hash = h; }, r);
+      await page.waitForTimeout(350);
+      const got = await page.evaluate(() => ({
+        title: document.querySelector("[data-title]")?.textContent,
+        text: (document.querySelector("[data-content]")?.textContent || "").trim().length,
+      }));
+      ok(`ROOT: ${r} paints ${label} with content`, got.title === label && got.text > 80, JSON.stringify(got));
+    }
+    ok("ROOT: no page errors across the six routes", errors.length === 0, errors.join("\n       "));
+    await browser.close(); server.close();
+  }
+  for (const w of [320, 360, 390]) {
+    const { page, browser, server } =
+      await open({ width: w, height: 800, prefix: PAGES, pagePath: "", hash: "#/joop/lineup" });
+    const over = [];
+    for (const r of ["#/today", "#/joop/lineup", "#/joop/wire", "#/joop/compare", "#/joop/recap", "#/joop/methods"]) {
+      await page.evaluate((h) => { window.location.hash = h; }, r);
+      await page.waitForTimeout(300);
+      const x = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (x > 0) over.push(`${r} +${x}px`);
+    }
+    ok(`ROOT @${w}px: no route scrolls sideways`, over.length === 0, over.join(", "));
+    await browser.close(); server.close();
+  }
+
+  // The log. Pre-swap no check here could see a write, because none happened.
+  const logOf = (page) => page.evaluate(() => {
+    try { return JSON.parse(localStorage.getItem("ffh.decisions.v1") || "[]"); } catch { return null; }
+  });
+  // Keyed per league per week, every field but `at`: each page stamps its own
+  // clock, and the recap never reads it. Row ORDER differs by writer and means
+  // nothing (each write prunes then pushes).
+  // Keys must be unique, or the map below merges duplicates and hides them -
+  // and the recap loops every row, so a duplicate is graded twice. Hence
+  // dupes() alongside it.
+  const keyOf = (r) => `${r.kind}|${r.leagueKey}|${r.season}|${r.week}`;
+  const dupes = (rows) => (rows || []).map(keyOf).filter((k, i, a) => a.indexOf(k) !== i);
+  const norm = (rows) => Object.fromEntries((rows || []).map((r) => {
+    const { at, ...rest } = r;
+    return [`${r.kind}|${r.leagueKey}|${r.season}|${r.week}`, JSON.stringify(rest)];
+  }).sort());
+
+  console.log("\nPHASE 6 — LOG WRITES");
+  {
+    const { page, browser, server, errors } =
+      await open({ width: 1280, height: 900, prefix: PAGES, pagePath: "", hash: "#/today", settle: 1500 });
+    const rows = await logOf(page);
+    const kinds = (rows || []).map((r) => `${r.kind}:${r.leagueKey}`);
+    ok("LOG: the root page wrote the decision log", Array.isArray(rows) && rows.length > 0, kinds.join(", "));
+    ok("LOG: ...a lineup row", kinds.some((k) => k.startsWith("lineup:")), kinds.join(", "));
+    ok("LOG: ...and a lockout row (recordMissed is live, not just recordLineup)",
+      kinds.some((k) => k.startsWith("locked_out:")), kinds.join(", "));
+    ok("LOG: one row per kind per league per week - no duplicates", dupes(rows).length === 0,
+      dupes(rows).join(", "));
+    ok("LOG: every row is for the fixture's week", (rows || []).every((r) => Number(r.week) === F.WEEK),
+      JSON.stringify((rows || []).map((r) => r.week)));
+    ok("LOG: no page errors", errors.length === 0, errors.join("\n       "));
+    await browser.close(); server.close();
+  }
+
+  console.log("\nPHASE 6 — TWO WRITERS");
+  // BOTH ORDERS ARE THE POINT - do not simplify to one. In either order the
+  // second page could write nothing and the content comparison would still
+  // pass on the first page's rows; only the other order catches that page.
+  for (const [first, second] of [["legacy.html", ""], ["", "legacy.html"]]) {
+    const name = (p) => (p || "index.html");
+    const { page, browser, server, errors } =
+      await open({ width: 1280, height: 900, prefix: PAGES, pagePath: first, settle: 1500 });
+    const rawA = await logOf(page);
+    const a = norm(rawA);
+    await page.goto(`${new URL(page.url()).origin}${PAGES}/${second}`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(1500);
+    const rawB = await logOf(page);
+    const b = norm(rawB);
+    const d = `after ${name(first)}: ${Object.keys(a).join(", ")}\n       after ${name(second)}: ${Object.keys(b).join(", ")}`;
+    ok(`TWO WRITERS (${name(first)} then ${name(second)}): the first page wrote rows`,
+      Object.keys(a).length >= 2, d);
+    ok(`TWO WRITERS (${name(first)} then ${name(second)}): same rows, same content, \`at\` aside`,
+      JSON.stringify(a) === JSON.stringify(b),
+      d + "\n       " + Object.keys({ ...a, ...b }).filter((k) => a[k] !== b[k])
+        .map((k) => `${k}\n         ${a[k]}\n         ${b[k]}`).join("\n       "));
+    ok(`TWO WRITERS (${name(first)} then ${name(second)}): no duplicate rows, and the count held`,
+      dupes(rawA).length === 0 && dupes(rawB).length === 0 && (rawA || []).length === (rawB || []).length,
+      `${(rawA || []).length} then ${(rawB || []).length} rows; dupes ${[...dupes(rawA), ...dupes(rawB)].join(", ")}`);
+    ok(`TWO WRITERS (${name(first)} then ${name(second)}): no page errors`, errors.length === 0,
+      errors.join("\n       "));
     await browser.close(); server.close();
   }
 

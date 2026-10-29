@@ -521,5 +521,89 @@
   "new": "const server = await serve();",
   "sections": "LEGACY AT ITS ADDRESS",
   "note": "server stops enforcing the subpath; the page is then 404 at its own address"
+ },
+ {
+  "id": "base-root-boot",
+  "baseline": true,
+  "sections": "ROOT BOOT"
+ },
+ {
+  "id": "base-log-writes",
+  "baseline": true,
+  "sections": "LOG WRITES"
+ },
+ {
+  "id": "base-two-writers",
+  "baseline": true,
+  "sections": "TWO WRITERS"
+ },
+ {
+  "id": "P6-C1-root-base-up-a-folder",
+  "file": "index.html",
+  "old": "content=\"./\"",
+  "new": "content=\"../\"",
+  "sections": "ROOT BOOT",
+  "note": "root resolves data above the site: right at an origin root, wrong on Pages"
+ },
+ {
+  "id": "P6-C2-root-base-absolute",
+  "file": "index.html",
+  "old": "content=\"./\"",
+  "new": "content=\"/\"",
+  "sections": "ROOT BOOT",
+  "note": "absolute base ignores the Pages subpath"
+ },
+ {
+  "id": "P6-C3-root-tag-missing",
+  "file": "index.html",
+  "old": "<meta name=\"ffh-data-base\" content=\"./\">\n",
+  "new": "",
+  "sections": "ROOT BOOT",
+  "note": "with the tag gone boot.js falls back to ../, above the site on Pages. (Changing the fallback itself survives every check, correctly: every page that exists sets its tag, so nothing on the site runs the fallback.)"
+ },
+ {
+  "id": "P6-C4-log-off",
+  "file": "v2/pipeline.js",
+  "old": "const LOG_ENABLED = true;",
+  "new": "const LOG_ENABLED = false;",
+  "sections": "LOG WRITES|TWO WRITERS"
+ },
+ {
+  "id": "P6-C5-missed-recommented",
+  "file": "v2/pipeline.js",
+  "old": "    LOG_ENABLED && recordMissed({",
+  "new": "    // recordMissed({",
+  "sections": "LOG WRITES|TWO WRITERS",
+  "note": "the pre-swap shape: lineup rows return, lockouts do not"
+ },
+ {
+  "id": "P6-C6-sheet-unversioned",
+  "file": "index.html",
+  "old": "./v2/app.css?v=20261104",
+  "new": "./v2/app.css",
+  "sections": "ROOT BOOT"
+ },
+ {
+  "id": "P6-C7-root-is-old-app",
+  "file": "index.html",
+  "old": "src=\"./v2/boot.js\"",
+  "new": "src=\"./js/app.js\"",
+  "sections": "ROOT BOOT"
+ },
+ {
+  "id": "P6-C8-v2-writes-different-rows",
+  "file": "v2/pipeline.js",
+  "old": "    threshold: calls.threshold,",
+  "new": "    threshold: null,",
+  "sections": "TWO WRITERS",
+  "note": "v2 and legacy disagree on one field; LOG WRITES cannot see it, TWO WRITERS must"
+ },
+ {
+  "id": "P6-C9-duplicate-rows",
+  "file": "js/memory.js",
+  "old": "JSON.stringify(rows.slice(-CAP))",
+  "new": "JSON.stringify(rows.concat(rows.filter((r) => r.kind === \"lineup\").slice(0, 1)).slice(-CAP))",
+  "sections": "LOG WRITES|TWO WRITERS",
+  "note": "a duplicated row under one key; the keyed comparison merged it away until the dupes check (audit, 2026-10-29)"
  }
 ]

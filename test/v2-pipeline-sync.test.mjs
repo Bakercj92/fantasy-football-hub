@@ -36,10 +36,15 @@ t("change 1: the data fetches go through the seam", () => {
   assert.ok(!/await fetch\("\.\/leagues\.json"\)/.test(pipeline), "a raw leagues.json fetch came back");
 });
 
-t("change 2: the decision log is still read-only", () => {
-  assert.ok(/const LOG_ENABLED = false;/.test(pipeline), "the kill switch is missing");
-  assert.ok(/LOG_ENABLED && recordLineup\(\{/.test(pipeline), "recordLineup is not gated");
-  assert.ok(!/^\s*recordMissed\(\{/m.test(pipeline), "recordMissed is live again");
+t("change 2: since the swap, the decision log is written - both calls, both gated", () => {
+  // Before 2026-11-04 this asserted the opposite. recordMissed used to be
+  // commented out rather than gated, which is why both are checked here: the
+  // flag alone would have restored half the log.
+  assert.ok(/const LOG_ENABLED = true;/.test(pipeline), "the log is switched off");
+  assert.ok(/LOG_ENABLED && recordLineup\(\{/.test(pipeline), "recordLineup is missing or ungated");
+  assert.ok(/LOG_ENABLED && recordMissed\(\{/.test(pipeline), "recordMissed is missing or ungated");
+  assert.ok(!/^\s*\/\/\s*recordMissed\(/m.test(pipeline), "recordMissed is commented out again");
+  assert.ok(!/^\s*(recordMissed|recordLineup)\(\{/m.test(pipeline), "a log write is ungated");
 });
 
 t("change 3: rendering is injected, not imported from ui.js", () => {

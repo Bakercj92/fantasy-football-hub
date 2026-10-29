@@ -25,11 +25,14 @@
 //      accept an injected fetchImpl (it is how their own suites run), so the
 //      base is applied there. NO ENGINE MODULE IS EDITED.
 //
-//   2. NO WRITES TO THE DECISION LOG. recordLineup() and recordMissed()
-//      write to localStorage key ffh.decisions.v1, which is what Tuesday's
-//      recap grades on. A half-built build writing to it would corrupt real
-//      history un-attributably. This reads the log and never writes to it.
-//      The calls go back at the swap, not before.
+//   2. THE DECISION LOG. recordLineup() and recordMissed() write to
+//      localStorage key ffh.decisions.v1, which is what Tuesday's recap grades
+//      on. Until the swap (2026-11-04) this build never wrote there, so a
+//      half-built page could not corrupt real history. AT THE SWAP BOTH CALLS
+//      CAME BACK, both behind LOG_ENABLED. legacy.html (js/app.js) writes the
+//      same key with the same arguments for its two weeks; entries overwrite
+//      per league per week, so the two writers differ only in `at`, which the
+//      recap never reads. The render layer's TWO WRITERS block proves it.
 //
 //   3. RENDERING IS INJECTED. boot() took render/setLoading/renderError from
 //      ui.js directly. They are now hooks, so the shell owns presentation.
@@ -89,10 +92,10 @@ function dataFetch(url, opts) {
 }
 
 /** The decision log is shared across every build on this origin, and it is
- *  what Tuesday's recap grades on. Off until the swap.
+ *  what Tuesday's recap grades on. Off until the swap; on since 2026-11-04.
  *  Named for what it IS, not its negation: a flag on the one constraint
  *  protecting real decision history must not read backwards. */
-const LOG_ENABLED = false;
+const LOG_ENABLED = true;
 
 
 
@@ -324,15 +327,17 @@ async function loadLeague(entry) {
   const openCalls = decisions(starters, openOptimal, byId, thresholdFor);
   const missed = missedCalls(openCalls, calls, openOptimal, optimal);
   if (missed.any) {
-    // WRITE DISABLED FOR THE REBUILD - see change 2 in this file's header.
-    // recordMissed({ leagueKey: entry.key, season: state.season, week: state.week, missed, at: state.now });
+    // Gated with recordLineup - see change 2 in this file's header. Before the
+    // swap this line was commented out rather than gated, so flipping the flag
+    // alone would have brought back lineup rows and left lockouts unrecorded.
+    LOG_ENABLED && recordMissed({ leagueKey: entry.key, season: state.season, week: state.week, missed, at: state.now });
   }
 
   // What you are running versus what the tool would run. Written every load
   // and overwritten within the week, so the last thing recorded before kickoff
   // is what gets graded on Tuesday. Silent when the two agree - a log full of
   // "no difference" teaches nothing.
-  // WRITE DISABLED FOR THE REBUILD - see change 2 in this file's header.
+  // Gated - see change 2 in this file's header.
   LOG_ENABLED && recordLineup({
     leagueKey: entry.key, season: state.season, week: state.week,
     // optimalLineup() returns [{slot, player}], NOT players. The first version

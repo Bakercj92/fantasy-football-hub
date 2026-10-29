@@ -2,12 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<!-- The v2 hub, at the root since the swap on 2026-11-04. The old page is
+     legacy.html, beside this file, until 2026-11-18.
+     ffh-data-base is where leagues.json and data/ live relative to THIS page.
+     Here that is "./". boot.js falls back to "../" when this tag is missing,
+     which is right for /v2/ and wrong here: on Pages it resolves above the
+     site, and every layer degrades silently.
+     The stylesheet carries a version because Pages can pair a fresh page with
+     a cached stylesheet for a few minutes after a push. -->
+<meta name="ffh-data-base" content="./">
 <title>Fantasy Football Hub</title>
-<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./v2/app.css?v=20261104">
 </head>
 <body>
-<main id="app"><div class="loading"><span class="spin"></span>Starting…</div></main>
-<script type="module" src="./js/app.js"></script>
+<div id="root"><div class="loading"><span class="spin"></span>Starting&hellip;</div></div>
+<script type="module" src="./v2/boot.js"></script>
 </body>
 </html>

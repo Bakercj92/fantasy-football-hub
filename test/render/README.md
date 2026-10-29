@@ -80,3 +80,13 @@ the wrong folder (mutants `P6-L2`, `P6-L3`).
 The old hub lives at `legacy.html` in the repo root for two weeks after the swap — not a `legacy/`
 folder, because `js/app.js` fetches document-relative and is frozen. `harness.js` now loads
 `/legacy.html`; its JSON output was byte-identical to the `/` run on 2026-10-29.
+
+Since the cutover the root page **writes the decision log**. `LOG WRITES` checks a lineup row and a
+lockout row both arrive (`recordMissed` was commented out before the swap, not gated, so the flag
+alone would have restored half the log). `TWO WRITERS` loads `legacy.html` and the root in one
+origin, in both orders, and requires identical rows on every field but `at`: each page stamps its
+own clock, and the recap never reads it.
+
+One mutation survives correctly and is not in `mutants.json`: changing `boot.js`'s `"../"`
+fallback. Every page on the site sets its own `ffh-data-base`, so nothing runs the fallback;
+`P6-C3` removes the root's tag instead, which does.
