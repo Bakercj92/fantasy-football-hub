@@ -27,12 +27,12 @@
 //
 //   2. THE DECISION LOG. recordLineup() and recordMissed() write to
 //      localStorage key ffh.decisions.v1, which is what Tuesday's recap grades
-//      on. Until the swap (2026-11-04) this build never wrote there, so a
+//      on. Until the swap (2026-11-30) this build never wrote there, so a
 //      half-built page could not corrupt real history. AT THE SWAP BOTH CALLS
-//      CAME BACK, both behind LOG_ENABLED. legacy.html (js/app.js) writes the
-//      same key with the same arguments for its two weeks; entries overwrite
-//      per league per week, so the two writers differ only in `at`, which the
-//      recap never reads. The render layer's TWO WRITERS block proves it.
+//      CAME BACK, both behind LOG_ENABLED. The old page went in the same
+//      move, so the only writers left are the root and /v2/, which run this
+//      file; entries overwrite per league per week. The render layer's TWO
+//      WRITERS block loads one after the other and proves the overwrite.
 //
 //   3. RENDERING IS INJECTED. boot() took render/setLoading/renderError from
 //      ui.js directly. They are now hooks, so the shell owns presentation.

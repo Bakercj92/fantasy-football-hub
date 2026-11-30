@@ -470,57 +470,28 @@
   "sections": "KICKOFF RE-SOLVE"
  },
  {
-  "id": "base-legacy-address",
-  "baseline": true,
-  "sections": "LEGACY AT ITS ADDRESS"
- },
- {
-  "id": "P6-L1-legacy-leagues-up-a-folder",
-  "file": "js/app.js",
-  "old": "fetch(\"./leagues.json\")",
-  "new": "fetch(\"../leagues.json\")",
-  "sections": "LEGACY AT ITS ADDRESS",
-  "note": "legacy resolves leagues.json one folder up: right at an origin root, wrong on Pages - dies only because the check serves under the subpath"
- },
- {
-  "id": "P6-L2-legacy-usage-wrong-folder",
+  "id": "P6-L2-usage-wrong-folder",
   "file": "js/usage.js",
   "old": "fetchImpl(`./data/usage_${season}.json`",
   "new": "fetchImpl(`../data/usage_${season}.json`",
-  "sections": "LEGACY AT ITS ADDRESS",
-  "note": "the intercept still serves the fixture, so the page looks perfect; only the request-path check can see it"
+  "sections": "ROOT BOOT",
+  "note": "re-pointed at the root when legacy.html was removed (2026-11-30). The intercept still serves the fixture, so the page looks perfect; only the request-path check can see it"
  },
  {
-  "id": "P6-L3-legacy-vacancy-wrong-folder",
+  "id": "P6-L3-vacancy-wrong-folder",
   "file": "js/vacancy.js",
   "old": "fetchImpl(`./data/vacancy_${season}.json`",
   "new": "fetchImpl(`../data/vacancy_${season}.json`",
-  "sections": "LEGACY AT ITS ADDRESS",
+  "sections": "ROOT BOOT",
   "note": "same blind spot as L2, other loader"
- },
- {
-  "id": "P6-L4-legacy-wrong-sheet",
-  "file": "legacy.html",
-  "old": "href=\"./app.css\"",
-  "new": "href=\"./v2/app.css\"",
-  "sections": "LEGACY AT ITS ADDRESS",
-  "note": "legacy styled by the v2 sheet"
- },
- {
-  "id": "P6-L5-legacy-untitled",
-  "file": "legacy.html",
-  "old": "Fantasy Football Hub \u2014 legacy",
-  "new": "Fantasy Football Hub",
-  "sections": "LEGACY AT ITS ADDRESS",
-  "note": "legacy indistinguishable from the root in the tab"
  },
  {
   "id": "P6-L6-prefix-knob-dead",
   "file": "test/render/v2-render.js",
   "old": "const server = await serve(prefix);",
   "new": "const server = await serve();",
-  "sections": "LEGACY AT ITS ADDRESS",
-  "note": "server stops enforcing the subpath; the page is then 404 at its own address"
+  "sections": "ROOT BOOT",
+  "note": "server stops enforcing the subpath; the root is then 404 at its own address"
  },
  {
   "id": "base-root-boot",
@@ -579,7 +550,7 @@
  {
   "id": "P6-C6-sheet-unversioned",
   "file": "index.html",
-  "old": "./v2/app.css?v=20261104",
+  "old": "./v2/app.css?v=20261130",
   "new": "./v2/app.css",
   "sections": "ROOT BOOT"
  },
@@ -591,19 +562,16 @@
   "sections": "ROOT BOOT"
  },
  {
-  "id": "P6-C8-v2-writes-different-rows",
-  "file": "v2/pipeline.js",
-  "old": "    threshold: calls.threshold,",
-  "new": "    threshold: null,",
-  "sections": "TWO WRITERS",
-  "note": "v2 and legacy disagree on one field; LOG WRITES cannot see it, TWO WRITERS must"
- },
- {
   "id": "P6-C9-duplicate-rows",
   "file": "js/memory.js",
   "old": "JSON.stringify(rows.slice(-CAP))",
   "new": "JSON.stringify(rows.concat(rows.filter((r) => r.kind === \"lineup\").slice(0, 1)).slice(-CAP))",
   "sections": "LOG WRITES|TWO WRITERS",
   "note": "a duplicated row under one key; the keyed comparison merged it away until the dupes check (audit, 2026-10-29)"
+ },
+ {
+  "id": "base-legacy-gone",
+  "baseline": true,
+  "sections": "LEGACY IS GONE"
  }
 ]

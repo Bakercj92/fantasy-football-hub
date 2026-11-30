@@ -26,8 +26,8 @@ container cannot reach anything, so:
 
    This README used to list the upstream names only, and the harness dies with
    a bare ENOENT on the first route it serves. Cost a session two round-trips.
-3. `npm i playwright` and `node harness.js` for the old page's scenario sweep,
-   `node v2-render.js` for the v2 pages.
+3. `npm i playwright` and `node v2-render.js`. (`harness.js`, the old page's scenario
+   sweep, was deleted with the old page on 2026-11-30; it is in git history.)
 
 `measure.js` was deleted in phase 5. It measured the OLD DOM (`section.block
 table`, `#app`) at four widths, and it hardcoded
@@ -68,24 +68,28 @@ scenarios exist because a Phase 3a accident — a run with the schedule
 unreachable — revealed the footer still announcing "Kickoff locking is on"
 when nothing could lock. That accident is now a permanent scenario.
 
-## The swap (phase 6): the subpath, and legacy.html
+## The swap (phase 6): the subpath, and the old page's removal
 
 GitHub Pages serves this repo under `/fantasy-football-hub/`, never at an origin root. A page that
 resolves its data one folder too high lands on `/` here and on the wrong place live, so the swap
 checks pass `open({ prefix: "/fantasy-football-hub", pagePath: ... })` and the test server refuses
 anything outside the prefix. **Assert on request paths (`dataHits`), not on "the layer arrived"**:
 the usage and vacancy intercepts match any prefix and will serve the fixture to a page that asked
-the wrong folder (mutants `P6-L2`, `P6-L3`).
+the wrong folder (mutants `P6-L2`, `P6-L3`, now pointed at the root).
 
-The old hub lives at `legacy.html` in the repo root for two weeks after the swap — not a `legacy/`
-folder, because `js/app.js` fetches document-relative and is frozen. `harness.js` now loads
-`/legacy.html`; its JSON output was byte-identical to the `/` run on 2026-10-29.
+The plan was to keep the old hub at `legacy.html` for two weeks. Chris chose to remove it in the
+same move (2026-11-30), so `legacy.html`, the root `app.css` and `harness.js` are gone and
+`LEGACY IS GONE` checks the site no longer serves them. That block has no mutant: the mutation
+harness can only edit a file, not add one. It was proved by hand instead — a `legacy.html` dropped
+into `site/` fails it. `js/app.js` and `js/ui.js` stay as the pinned reference the v2 copy was
+derived from; no page loads them.
 
 Since the cutover the root page **writes the decision log**. `LOG WRITES` checks a lineup row and a
 lockout row both arrive (`recordMissed` was commented out before the swap, not gated, so the flag
-alone would have restored half the log). `TWO WRITERS` loads `legacy.html` and the root in one
-origin, in both orders, and requires identical rows on every field but `at`: each page stamps its
-own clock, and the recap never reads it.
+alone would have restored half the log). `TWO WRITERS` loads `/v2/` and the root in one
+origin, in both orders, and requires identical rows on every field but `at`, with no duplicates and
+the same count. With the old page gone both run the same pipeline, so what this proves now is the
+overwrite on a second load, not agreement between two implementations (mutant `P6-C8` went with it).
 
 One mutation survives correctly and is not in `mutants.json`: changing `boot.js`'s `"../"`
 fallback. Every page on the site sets its own `ffh-data-base`, so nothing runs the fallback;

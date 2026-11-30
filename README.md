@@ -71,8 +71,7 @@ to be nearly free. Nobody told the tool that; it measured it.
 ## Layout
 
 ```
-index.html          the page
-app.css             one token set - 19 tokens, no raw values outside :root
+index.html          the page - the v2 shell since 2026-11-30 (v2/ holds the shell, pages and stylesheet)
 leagues.json        THE ONLY CONFIG. a league is a Sleeper id and a name.
 js/sleeper.js       every live read
 js/scoring.js       rescoring + startability
@@ -81,8 +80,8 @@ js/market.js        consensus (FantasyPros via DynastyProcess) - never moves a n
 js/lineup.js        optimal lineup + what to change + kickoff locking
 js/schedule.js      kickoff times and the Vegas line, fetched live - no build step
 js/memory.js        decision log (a stub: records lockouts only, for Phase 5)
-js/ui.js            rendering
-js/app.js           wiring
+js/ui.js            the OLD page's rendering - reference only, no page loads it
+js/app.js           the OLD page's wiring - frozen and pinned; v2/pipeline.js is derived from it
 test/               real unit tests against the MODULES, never against built HTML
 data/               empty. reserved for the Phase 3b nflverse mirror (weekly stats,
                     snap counts, expected points). the SCHEDULE is NOT mirrored - see below.

@@ -9,7 +9,6 @@
 // reason.
 //
 //   node test/render/setup.mjs      # stage site/ from THIS repo, fetch up/
-//   node test/render/harness.js     # the scenario sweep (the old page)
 //   node test/render/v2-render.js   # the v2 shell
 //
 // `measure.js` was deleted in phase 5: it measured the OLD DOM at four widths
@@ -38,7 +37,7 @@ const UPSTREAM = {
   "ids.csv": "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv",
 };
 
-const copy = ["index.html", "legacy.html", "app.css", "leagues.json", "js", "v2"];
+const copy = ["index.html", "leagues.json", "js", "v2"];
 
 await rm(SITE, { recursive: true, force: true });
 await mkdir(SITE, { recursive: true });

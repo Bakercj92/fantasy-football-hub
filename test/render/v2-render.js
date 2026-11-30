@@ -2173,46 +2173,32 @@ const ok = (name, cond, detail = "") => {
   }
 
   // ---- PHASE 6: THE SWAP ---------------------------------------------------
-  // The old hub stays live for two weeks at legacy.html in the repo root - not
-  // a legacy/ folder, because js/app.js fetches ./leagues.json and its loaders
-  // fetch ./data/ document-relative, and from a folder those 404 into the
-  // silent degraded mode (constraint 1). app.js is frozen, so the page has to
-  // live where its fetches already resolve.
+  // The old hub was removed in the same move as the swap (2026-11-30), not
+  // kept at legacy.html for two weeks as first planned. So the check here is
+  // that it is really not shipped: setup.mjs stages site/ from a list, and a
+  // file left on that list - or left in the repo - would still be served.
   //
-  // THE CHECKS ARE ON REQUEST PATHS. The usage and vacancy intercepts above
-  // match any prefix, so "the layer arrived" passes even when the page asked
-  // the wrong folder. Only the path the browser actually requested can fail.
+  // THE CHECKS BELOW ARE ON REQUEST PATHS. The usage and vacancy intercepts
+  // above match any prefix, so "the layer arrived" passes even when the page
+  // asked the wrong folder. Only the path the browser actually requested can
+  // fail.
   const PAGES = "/fantasy-football-hub";
-  console.log("\nPHASE 6 — LEGACY AT ITS ADDRESS");
+  console.log("\nPHASE 6 — LEGACY IS GONE");
   {
-    const { page, browser, server, errors, dataHits } =
-      await open({ width: 1280, height: 900, prefix: PAGES, pagePath: "legacy.html", settle: 1500 });
-    const paths = dataHits.map((u) => new URL(u).pathname);
-    const d = `requested: ${paths.join(", ")}`;
-    ok("LEGACY: no page errors", errors.length === 0, errors.join("\n       "));
-    ok("LEGACY: leagues.json came from the site root",
-      paths.includes(`${PAGES}/leagues.json`), d);
-    ok("LEGACY: the usage mirror came from the site root",
-      paths.some((p) => new RegExp(`^${PAGES}/data/usage_\\d+\\.json$`).test(p)), d);
-    ok("LEGACY: the vacancy layer came from the site root",
-      paths.some((p) => new RegExp(`^${PAGES}/data/vacancy_\\d+\\.json$`).test(p)), d);
-    ok("LEGACY: nothing was requested outside the site or from a legacy/ folder",
-      paths.length > 0 && paths.every((p) => p.startsWith(PAGES + "/") && !p.includes("/legacy/")), d);
-    const view = await page.evaluate(() => ({
-      sections: document.querySelectorAll("#app > section").length,
-      usage: /Usage through week/.test(document.querySelector("footer")?.textContent || ""),
-      noUsage: /No usage layer this load/.test(document.body.textContent),
-      sheets: [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => new URL(l.href).pathname),
-      sheetRules: [...document.styleSheets].reduce((n, s) => { try { return n + s.cssRules.length; } catch { return n; } }, 0),
-      v2Shell: !!document.querySelector(".topbar, #root"),
-      title: document.title,
-    }));
-    const v = JSON.stringify(view);
-    ok("LEGACY: the old page actually painted its sections", view.sections >= 5, v);
-    ok("LEGACY: the usage footer reports the mirror, not the degraded line", view.usage && !view.noUsage, v);
-    ok("LEGACY: it is styled by the ROOT app.css, and that sheet loaded",
-      view.sheets.length === 1 && view.sheets[0] === `${PAGES}/app.css` && view.sheetRules > 50, v);
-    ok("LEGACY: it is the old page, not the v2 shell", !view.v2Shell && /legacy/i.test(view.title), v);
+    const { page, browser, server } =
+      await open({ width: 1280, height: 900, prefix: PAGES, pagePath: "", hash: "#/today" });
+    const st = await page.evaluate(async (base) => {
+      const out = {};
+      for (const f of ["legacy.html", "app.css", "index.html", "v2/app.css"]) {
+        out[f] = (await fetch(`${base}/${f}`, { cache: "no-store" })).status;
+      }
+      return out;
+    }, PAGES);
+    const v = JSON.stringify(st);
+    ok("GONE: legacy.html is not shipped", st["legacy.html"] === 404, v);
+    ok("GONE: the old root stylesheet is not shipped", st["app.css"] === 404, v);
+    ok("GONE: ...and the probe can see files that ARE shipped",
+      st["index.html"] === 200 && st["v2/app.css"] === 200, v);
     await browser.close(); server.close();
   }
 
@@ -2317,10 +2303,14 @@ const ok = (name, cond, detail = "") => {
   }
 
   console.log("\nPHASE 6 — TWO WRITERS");
+  // The two pages left that write the log are /v2/ and the root, and they run
+  // the same pipeline - so this no longer proves two IMPLEMENTATIONS agree
+  // (that was legacy.html, removed 2026-11-30). What it still proves is the
+  // overwrite: a second load must replace its rows, not add to them.
   // BOTH ORDERS ARE THE POINT - do not simplify to one. In either order the
   // second page could write nothing and the content comparison would still
   // pass on the first page's rows; only the other order catches that page.
-  for (const [first, second] of [["legacy.html", ""], ["", "legacy.html"]]) {
+  for (const [first, second] of [["v2/", ""], ["", "v2/"]]) {
     const name = (p) => (p || "index.html");
     const { page, browser, server, errors } =
       await open({ width: 1280, height: 900, prefix: PAGES, pagePath: first, settle: 1500 });
