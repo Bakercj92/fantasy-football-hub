@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import { todayModel, callDeadline, itemDeadline, claimsLead, waiverDay, LOCK_SOON_MS, WAIVER_DAY, WATCH_PER_LEAGUE }
   from "../v2/logic/today.js";
-import { itemLine } from "../v2/pages.js";
+import { itemLine, renderPage } from "../v2/pages.js";
 
 let pass = 0, fail = 0;
 const t = (name, fn) => { try { fn(); pass++; } catch (e) { fail++; console.error(`FAIL  ${name}\n      ${e.message}`); } };
@@ -386,6 +386,25 @@ t("urgent calls and urgent claims share the class without merging", () => {
   const g = cls(todayModel(stateOf(L), { now: NOW, day: 0 }), "locking").leagues[0];
   assert.deepStrictEqual(g.items.map((i) => i.kind).sort(), ["call", "claim"]);
   assert.deepStrictEqual(g.kinds.sort(), ["call", "claim"]);
+});
+
+t("a WATCH-ONLY week renders - the quiet card with the fold under it, not a crash", () => {
+  // The live site, 2026-11-30, an hour after the swap: nothing actionable in
+  // any league and one thing worth knowing. todayPage() returned from its
+  // quiet branch through renderClass(), which read `body` before the const
+  // below that return had been initialised. Every route showed "Couldn't
+  // load". The model test above this one built exactly this state for six
+  // weeks and never rendered it.
+  const quiet = league("joop", "Joop", { waivers: { any: true, upgrades: [], risers: [],
+    def: { slot: "DEF", current: { name: "LV", pts: 9 }, best: { name: "KC", pts: 4 },
+           gap: -5, counts: false } } });
+  const state = { ...stateOf(quiet), now: NOW, day: 0 };
+  const m = todayModel(state, { now: NOW, day: 0 });
+  assert.ok(m.classes.length === 1 && m.classes[0].key === "watch", "the fixture is not watch-only");
+  const html = String(renderPage({ page: "today" }, state));
+  assert.match(html, /Nothing to do in any league/, "the quiet card");
+  assert.match(html, /data-fold="watch"/, "the fold rides underneath it");
+  assert.match(html, /class="tline"/, "...with its row inside");
 });
 
 console.log(`v2 today: ${pass} passed, ${fail} failed`);

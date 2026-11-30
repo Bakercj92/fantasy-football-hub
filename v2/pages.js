@@ -110,25 +110,14 @@ function defQuietPhrase(v) {
 function todayPage(state) {
   const m = todayModel(state, { now: state.now, day: state.day ?? new Date().getDay() });
 
-  // A WEEK WITH NOTHING TO DO BUT SOMETHING TO READ IS NOT A BLANK PAGE.
-  // `quiet` is only true when there are no classes at all, so a watch-only
-  // week rendered as one closed fold and nothing else - no chevron, no visible
-  // body, just a heading. The all-quiet card is shown whenever nothing is
-  // ACTIONABLE, and the fold rides underneath it.
-  const actionable = m.classes.filter((c) => c.key !== "watch");
-  if (m.quiet || actionable.length === 0) {
-    const quietCard = `<section class="card quiet">
-      <div class="stub"><b>Nothing to do in any league.</b></div>
-      <div class="note">Checked ${m.checked.length === 1 ? "it" : `all ${m.checked.length}`}: lineups
-      solve to what you are already running, no free agent beats a starter, and no depth chart
-      moved under anyone you own.
-      ${m.checked.map((c) => `<br>${esc(c.name)} &mdash; ${c.wire} on the wire worth a look${
-        c.faabLeft === null ? "" : `, $${esc(c.faabLeft)} FAAB left`}.`).join("")}</div>
-    </section>`;
-    return quietCard + m.classes.map(renderClass).join("");
-  }
-
   // THE ADVISORY CLASS IS FOLDED, AND THE ACTIONABLE ONES ARE NOT.
+  //
+  // `body` MUST BE DECLARED BEFORE THE QUIET RETURN BELOW. It sat after it
+  // until 2026-11-30, and renderClass() - hoisted, so callable from the quiet
+  // branch - read a const that had not been initialised yet. A watch-only week
+  // threw "Cannot access 'body' before initialization" and took the whole
+  // shell down with it, on every route. No fixture had ever produced a
+  // watch-only week; the live site did, an hour after the swap.
   //
   // Measured on the hostile fixture: "Worth knowing" ran 23 rows against 7
   // actionable ones. Capping it to four per league helped and did not fix the
@@ -151,6 +140,24 @@ function todayPage(state) {
               <span class="tl">${g.more} more</span>${tag("open")}</a>` : ""}
           </div>`).join("")}
       </div>`;
+
+  // A WEEK WITH NOTHING TO DO BUT SOMETHING TO READ IS NOT A BLANK PAGE.
+  // `quiet` is only true when there are no classes at all, so a watch-only
+  // week rendered as one closed fold and nothing else - no chevron, no visible
+  // body, just a heading. The all-quiet card is shown whenever nothing is
+  // ACTIONABLE, and the fold rides underneath it.
+  const actionable = m.classes.filter((c) => c.key !== "watch");
+  if (m.quiet || actionable.length === 0) {
+    const quietCard = `<section class="card quiet">
+      <div class="stub"><b>Nothing to do in any league.</b></div>
+      <div class="note">Checked ${m.checked.length === 1 ? "it" : `all ${m.checked.length}`}: lineups
+      solve to what you are already running, no free agent beats a starter, and no depth chart
+      moved under anyone you own.
+      ${m.checked.map((c) => `<br>${esc(c.name)} &mdash; ${c.wire} on the wire worth a look${
+        c.faabLeft === null ? "" : `, $${esc(c.faabLeft)} FAAB left`}.`).join("")}</div>
+    </section>`;
+    return quietCard + m.classes.map(renderClass).join("");
+  }
 
   return m.classes.map(renderClass).join("");
 
