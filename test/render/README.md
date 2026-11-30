@@ -79,17 +79,21 @@ the wrong folder (mutants `P6-L2`, `P6-L3`, now pointed at the root).
 
 The plan was to keep the old hub at `legacy.html` for two weeks. Chris chose to remove it in the
 same move (2026-11-30), so `legacy.html`, the root `app.css` and `harness.js` are gone and
-`LEGACY IS GONE` checks the site no longer serves them. That block has no mutant: the mutation
-harness can only edit a file, not add one. It was proved by hand instead — a `legacy.html` dropped
-into `site/` fails it. `js/app.js` and `js/ui.js` stay as the pinned reference the v2 copy was
+`LEGACY IS GONE` checks the staged site no longer serves them. That block has no mutant: the
+mutation harness can only edit a file, not add one. It was proved by hand instead — a `legacy.html`
+dropped into `site/` fails it. It reads `setup.mjs`'s copy list, not the repo, so
+`test/v2-pipeline-sync.test.mjs` separately asserts the three files do not exist. `js/app.js` and `js/ui.js` stay as the pinned reference the v2 copy was
 derived from; no page loads them.
 
 Since the cutover the root page **writes the decision log**. `LOG WRITES` checks a lineup row and a
 lockout row both arrive (`recordMissed` was commented out before the swap, not gated, so the flag
 alone would have restored half the log). `TWO WRITERS` loads `/v2/` and the root in one
 origin, in both orders, and requires identical rows on every field but `at`, with no duplicates and
-the same count. With the old page gone both run the same pipeline, so what this proves now is the
-overwrite on a second load, not agreement between two implementations (mutant `P6-C8` went with it).
+the same count. With the old page gone both run the same pipeline, so this no longer proves two
+implementations agree. It proves the overwrite: the stored rows are spoiled between the two loads
+and the second must rewrite every one (mutant `P6-C10`). What is IN a row is now checked in
+`LOG WRITES`, against the state the page computed (mutants `P6-C8`, `P6-C11`). The audit on
+2026-11-30 found all three of those surviving the first version of this change.
 
 One mutation survives correctly and is not in `mutants.json`: changing `boot.js`'s `"../"`
 fallback. Every page on the site sets its own `ffh-data-base`, so nothing runs the fallback;

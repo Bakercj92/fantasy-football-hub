@@ -2174,9 +2174,11 @@ const ok = (name, cond, detail = "") => {
 
   // ---- PHASE 6: THE SWAP ---------------------------------------------------
   // The old hub was removed in the same move as the swap (2026-11-30), not
-  // kept at legacy.html for two weeks as first planned. So the check here is
-  // that it is really not shipped: setup.mjs stages site/ from a list, and a
-  // file left on that list - or left in the repo - would still be served.
+  // kept at legacy.html for two weeks as first planned. This block checks the
+  // STAGED site: setup.mjs stages site/ from a list, so it fails if the old
+  // page is back on that list. It cannot see a file that is in the repo and
+  // off the list (audit, 2026-11-30) - and the repo is what Pages serves - so
+  // test/v2-pipeline-sync.test.mjs asserts the three files do not exist.
   //
   // THE CHECKS BELOW ARE ON REQUEST PATHS. The usage and vacancy intercepts
   // above match any prefix, so "the layer arrived" passes even when the page
@@ -2298,6 +2300,28 @@ const ok = (name, cond, detail = "") => {
       dupes(rows).join(", "));
     ok("LOG: every row is for the fixture's week", (rows || []).every((r) => Number(r.week) === F.WEEK),
       JSON.stringify((rows || []).map((r) => r.week)));
+    // THE CONTENT. Until the old page was removed, TWO WRITERS compared these
+    // rows against the ones js/app.js wrote. With it gone nothing checked what
+    // is IN a row: `suggested` read off the wrong object comes out empty, the
+    // recap silently grades nothing, and every check above still passes
+    // (audit, 2026-11-30 - that exact mutation survived the whole sweep).
+    const want = await page.evaluate(() => Object.fromEntries(
+      Object.entries(window.__ffh_state.leagues).map(([k, L]) => [k, {
+        started: (L.starters || []).map(String).filter((id) => id && id !== "0").sort(),
+        suggested: (L.optimal || []).map((s) => s?.player?.id).filter(Boolean).map(String).sort(),
+        threshold: typeof L.calls?.threshold === "number" ? L.calls.threshold : null,
+      }])));
+    const lineups = (rows || []).filter((r) => r.kind === "lineup");
+    const bad = lineups.filter((r) => {
+      const w = want[r.leagueKey];
+      return !w || !r.suggested?.length || !r.started?.length ||
+        [...r.started].sort().join() !== w.started.join() ||
+        [...r.suggested].sort().join() !== w.suggested.join() ||
+        r.threshold !== w.threshold;
+    });
+    ok("LOG: every lineup row holds the starters, the suggestion and the threshold the page computed",
+      lineups.length > 0 && bad.length === 0,
+      JSON.stringify(bad.map((r) => ({ row: r, want: want[r.leagueKey] }))));
     ok("LOG: no page errors", errors.length === 0, errors.join("\n       "));
     await browser.close(); server.close();
   }
@@ -2305,8 +2329,11 @@ const ok = (name, cond, detail = "") => {
   console.log("\nPHASE 6 — TWO WRITERS");
   // The two pages left that write the log are /v2/ and the root, and they run
   // the same pipeline - so this no longer proves two IMPLEMENTATIONS agree
-  // (that was legacy.html, removed 2026-11-30). What it still proves is the
-  // overwrite: a second load must replace its rows, not add to them.
+  // (that was legacy.html, removed 2026-11-30). What it proves is the
+  // overwrite: a second load must REPLACE its rows. Comparing content alone
+  // cannot show that - a second page that writes nothing leaves identical
+  // rows behind (audit, 2026-11-30) - so the stored rows are spoiled between
+  // the loads and the second page has to put them right.
   // BOTH ORDERS ARE THE POINT - do not simplify to one. In either order the
   // second page could write nothing and the content comparison would still
   // pass on the first page's rows; only the other order catches that page.
@@ -2316,6 +2343,11 @@ const ok = (name, cond, detail = "") => {
       await open({ width: 1280, height: 900, prefix: PAGES, pagePath: first, settle: 1500 });
     const rawA = await logOf(page);
     const a = norm(rawA);
+    await page.evaluate(() => {
+      const rows = JSON.parse(localStorage.getItem("ffh.decisions.v1") || "[]");
+      for (const r of rows) { r.at = "SPOILED"; if (r.kind === "lineup") r.suggested = ["SPOILED"]; }
+      localStorage.setItem("ffh.decisions.v1", JSON.stringify(rows));
+    });
     await page.goto(`${new URL(page.url()).origin}${PAGES}/${second}`, { waitUntil: "networkidle" });
     await page.waitForTimeout(1500);
     const rawB = await logOf(page);
@@ -2330,6 +2362,9 @@ const ok = (name, cond, detail = "") => {
     ok(`TWO WRITERS (${name(first)} then ${name(second)}): no duplicate rows, and the count held`,
       dupes(rawA).length === 0 && dupes(rawB).length === 0 && (rawA || []).length === (rawB || []).length,
       `${(rawA || []).length} then ${(rawB || []).length} rows; dupes ${[...dupes(rawA), ...dupes(rawB)].join(", ")}`);
+    ok(`TWO WRITERS (${name(first)} then ${name(second)}): the second load rewrote every row`,
+      (rawB || []).length > 0 && !JSON.stringify(rawB).includes("SPOILED"),
+      JSON.stringify((rawB || []).filter((r) => JSON.stringify(r).includes("SPOILED")).map(keyOf)));
     ok(`TWO WRITERS (${name(first)} then ${name(second)}): no page errors`, errors.length === 0,
       errors.join("\n       "));
     await browser.close(); server.close();

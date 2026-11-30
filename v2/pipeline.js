@@ -32,7 +32,8 @@
 //      CAME BACK, both behind LOG_ENABLED. The old page went in the same
 //      move, so the only writers left are the root and /v2/, which run this
 //      file; entries overwrite per league per week. The render layer's TWO
-//      WRITERS block loads one after the other and proves the overwrite.
+//      WRITERS block spoils the stored rows between two loads and requires
+//      the second to put them right; LOG WRITES checks what is in a row.
 //
 //   3. RENDERING IS INJECTED. boot() took render/setLoading/renderError from
 //      ui.js directly. They are now hooks, so the shell owns presentation.
@@ -92,7 +93,7 @@ function dataFetch(url, opts) {
 }
 
 /** The decision log is shared across every build on this origin, and it is
- *  what Tuesday's recap grades on. Off until the swap; on since 2026-11-04.
+ *  what Tuesday's recap grades on. Off until the swap; on since 2026-11-30.
  *  Named for what it IS, not its negation: a flag on the one constraint
  *  protecting real decision history must not read backwards. */
 const LOG_ENABLED = true;

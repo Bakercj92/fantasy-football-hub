@@ -13,7 +13,7 @@
 // quietly reinstates the decision-log writes or drops the fetch seam would
 // otherwise be invisible until it corrupted something.
 import assert from "node:assert";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 let pass = 0, fail = 0;
@@ -37,7 +37,7 @@ t("change 1: the data fetches go through the seam", () => {
 });
 
 t("change 2: since the swap, the decision log is written - both calls, both gated", () => {
-  // Before 2026-11-04 this asserted the opposite. recordMissed used to be
+  // Before the swap (2026-11-30) this asserted the opposite. recordMissed used to be
   // commented out rather than gated, which is why both are checked here: the
   // flag alone would have restored half the log.
   assert.ok(/const LOG_ENABLED = true;/.test(pipeline), "the log is switched off");
@@ -45,6 +45,15 @@ t("change 2: since the swap, the decision log is written - both calls, both gate
   assert.ok(/LOG_ENABLED && recordMissed\(\{/.test(pipeline), "recordMissed is missing or ungated");
   assert.ok(!/^\s*\/\/\s*recordMissed\(/m.test(pipeline), "recordMissed is commented out again");
   assert.ok(!/^\s*(recordMissed|recordLineup)\(\{/m.test(pipeline), "a log write is ungated");
+});
+
+t("the old page is gone from the REPO, not just from the staged copy", () => {
+  // Pages serves the repo. The render layer's LEGACY IS GONE block serves
+  // setup.mjs's copy list, so it cannot see a file that is in the repo and off
+  // that list (audit, 2026-11-30).
+  for (const f of ["../legacy.html", "../app.css", "../test/render/harness.js"]) {
+    assert.ok(!existsSync(new URL(f, import.meta.url)), `${f} is back in the repo`);
+  }
 });
 
 t("change 3: rendering is injected, not imported from ui.js", () => {

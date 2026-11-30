@@ -230,7 +230,7 @@
  {
   "id": "G2b-header-drops-graded",
   "file": "v2/shell.js",
-  "old": "gradedWeek ? ` \u00b7 wk ${esc(gradedWeek)} graded` : \"\"",
+  "old": "gradedWeek ? ` · wk ${esc(gradedWeek)} graded` : \"\"",
   "new": "\"\"",
   "sections": "WAIVER-NIGHT",
   "note": "header names one week"
@@ -568,6 +568,30 @@
   "new": "JSON.stringify(rows.concat(rows.filter((r) => r.kind === \"lineup\").slice(0, 1)).slice(-CAP))",
   "sections": "LOG WRITES|TWO WRITERS",
   "note": "a duplicated row under one key; the keyed comparison merged it away until the dupes check (audit, 2026-10-29)"
+ },
+ {
+  "id": "P6-C8-threshold-null",
+  "file": "v2/pipeline.js",
+  "old": "    threshold: calls.threshold,",
+  "new": "    threshold: null,",
+  "sections": "LOG WRITES",
+  "note": "restored 2026-11-30 against LOG WRITES: with legacy.html gone nothing compared row content, and this survived the whole sweep"
+ },
+ {
+  "id": "P6-C10-no-overwrite",
+  "file": "js/memory.js",
+  "old": "  if (!leagueKey || !week) return null;\n  const ids = (xs) =>",
+  "new": "  if (!leagueKey || !week) return null;\n  if (read().some((r) => r.kind === \"lineup\" && r.leagueKey === leagueKey && Number(r.week) === Number(week))) return null;\n  const ids = (xs) =>",
+  "sections": "TWO WRITERS",
+  "note": "a second load never rewrites its lineup row; identical content hid it until the rows were spoiled between loads (audit, 2026-11-30)"
+ },
+ {
+  "id": "P6-C11-suggested-empty",
+  "file": "v2/pipeline.js",
+  "old": "optimal.map((s) => s?.player?.id)",
+  "new": "optimal.map((s) => s?.id)",
+  "sections": "LOG WRITES",
+  "note": "the bug the comment above that line records: suggested comes out empty and the recap grades nothing. Survived the whole sweep on 2026-11-30 until LOG WRITES checked content"
  },
  {
   "id": "base-legacy-gone",
